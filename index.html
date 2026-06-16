@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yoyin Chat - Tu Asistente Inteligente</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Marked.js para renderizar Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                            900: '#4c1d95',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Scrollbar estilizada */
+        .chat-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(139, 92, 246, 0.3);
+            border-radius: 20px;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(139, 92, 246, 0.6);
+        }
+        
+        /* Estilos Markdown legibles */
+        .markdown-content p { margin-bottom: 0.75rem; }
+        .markdown-content p:last-child { margin-bottom: 0; }
+        .markdown-content code {
+            background-color: rgba(0, 0, 0, 0.08);
+            padding: 0.125rem 0.25rem;
+            border-radius: 0.25rem;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        .dark .markdown-content code {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+        .markdown-content pre {
+            background-color: #1e1e2e;
+            color: #cdd6f4;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin: 0.75rem 0;
+            font-family: monospace;
+        }
+        .markdown-content ul, .markdown-content ol {
+            margin-left: 1.5rem;
+            margin-bottom: 0.75rem;
+            list-style-type: disc;
+        }
+        .markdown-content ol {
+            list-style-type: decimal;
+        }
+
+        /* Animaciones */
+        @keyframes wave {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-6px); }
+        }
+        .dot-wave {
+            animation: wave 1.2s infinite ease-in-out;
+        }
+        .dot-wave:nth-child(2) { animation-delay: 0.2s; }
+        .dot-wave:nth-child(3) { animation-delay: 0.4s; }
+    </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 flex flex-col md:flex-row overflow-hidden">
+
+    <!-- BARRA LATERAL (Sidebar) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-300 ease-in-out shadow-lg lg:shadow-none">
+        
+        <!-- Cabecera de la Barra Lateral -->
+        <div class="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center text-white shadow-md shadow-brand-500/30 animate-bounce">
+                    <i class="fa-solid fa-robot text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-brand-600 dark:text-brand-500">Yoyin Bot</h1>
+                    <p class="text-xs text-slate-400">v2.6 - Edición ¡Pilas!</p>
+                </div>
+            </div>
+            <button onclick="toggleSidebar()" class="lg:hidden text-slate-500 hover:text-slate-800 dark:hover:text-white p-1">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Opciones de Configuración -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-6 chat-scroll">
+            
+            <!-- Selector de Humor / Personalidad -->
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Humor de Yoyin</label>
+                <div class="space-y-2" id="persona-selector">
+                    <button onclick="setPersona('playful')" id="btn-persona-playful" class="w-full flex items-center gap-3 p-3 rounded-xl border-2 border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 font-medium transition-all">
+                        <span class="text-xl">🤪</span>
+                        <div class="text-left">
+                            <div class="text-sm">Ocurrente y Bromista</div>
+                            <div class="text-xs text-slate-400 font-normal">Chistes y respuestas alegres</div>
+                        </div>
+                    </button>
+                    <button onclick="setPersona('helpful')" id="btn-persona-helpful" class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium transition-all">
+                        <span class="text-xl">🎓</span>
+                        <div class="text-left">
+                            <div class="text-sm">Asistente de Tareas</div>
+                            <div class="text-xs text-slate-400 font-normal">Explicaciones claras y limpias</div>
+                        </div>
+                    </button>
+                    <button onclick="setPersona('gamer')" id="btn-persona-gamer" class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium transition-all">
+                        <span class="text-xl">🎮</span>
+                        <div class="text-left">
+                            <div class="text-sm">Modo Gamer</div>
+                            <div class="text-xs text-slate-400 font-normal">Charlas sobre juegos e ideas locas</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Preguntas Sugeridas -->
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Ideas rápidas para charlar</label>
+                <div class="space-y-2">
+                    <button onclick="useSuggestion('¡Cuéntame un dato curioso del espacio exterior que me vuele la cabeza!')" class="w-full text-left text-xs p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-100 dark:hover:bg-brand-900/40 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
+                        🌌 Dato curioso del espacio
+                    </button>
+                    <button onclick="useSuggestion('Dame un acertijo matemático divertido')" class="w-full text-left text-xs p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-100 dark:hover:bg-brand-900/40 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
+                        🧩 Acertijo matemático
+                    </button>
+                    <button onclick="useSuggestion('¿Cómo puedo empezar a crear mi propio videojuego en HTML?')" class="w-full text-left text-xs p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-100 dark:hover:bg-brand-900/40 hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
+                        👾 ¿Cómo crear un juego?
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer del Sidebar -->
+        <div class="p-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium">Modo Oscuro</span>
+                <button onclick="toggleDarkMode()" class="w-12 h-6 rounded-full bg-slate-200 dark:bg-brand-600 p-0.5 transition-colors duration-300">
+                    <div class="w-5 h-5 rounded-full bg-white shadow-md transform translate-x-0 dark:translate-x-6 transition-transform duration-300 flex items-center justify-center">
+                        <i id="theme-icon" class="fa-solid fa-sun text-xs text-amber-500 dark:text-brand-600"></i>
+                    </div>
+                </button>
+            </div>
+            <button onclick="clearChat()" class="w-full py-2.5 px-4 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 dark:border-rose-900/30 dark:hover:bg-rose-950/20 dark:text-rose-400 text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+                <i class="fa-solid fa-trash-can"></i> Limpiar Pantalla
+            </button>
+        </div>
+    </aside>
+
+    <!-- Fondo de apoyo móvil -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm hidden lg:hidden"></div>
+
+    <!-- CONTENEDOR PRINCIPAL DEL CHAT -->
+    <main class="flex-1 flex flex-col h-full min-w-0 bg-slate-50 dark:bg-slate-950 relative">
+        
+        <!-- Header del Chat -->
+        <header class="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md flex items-center justify-between px-4 lg:px-8 shrink-0 z-20">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div class="relative">
+                    <div class="w-10 h-10 rounded-full bg-brand-500 flex items-center justify-center text-white font-bold text-lg shadow-sm">
+                        🤖
+                    </div>
+                    <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full animate-pulse"></span>
+                </div>
+                <div>
+                    <h2 class="font-semibold text-slate-800 dark:text-white flex items-center gap-1.5">
+                        Yoyin
+                        <span id="current-badge" class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">Ocurrente</span>
+                    </h2>
+                    <p class="text-xs text-emerald-500 font-medium flex items-center gap-1">
+                        <span class="inline-block w-1.5 h-1.5 bg-emerald-500 rounded-full"></span> 
+                        <span id="connection-status">Cerebro Listo (Dual-Mode)</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Acciones Rápidas -->
+            <div class="flex items-center gap-2">
+                <button onclick="toggleSound()" id="sound-btn" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-brand-600 dark:text-slate-400 transition-all" title="Activar/Silenciar sonidos">
+                    <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+                <button onclick="speakLastResponse()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-brand-600 dark:text-slate-400 transition-all" title="Escuchar en voz alta">
+                    <i class="fa-solid fa-comment-dots"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- BANNER DE INFORMACIÓN / FALLBACK AUTOMÁTICO -->
+        <div id="fallback-banner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-800 dark:bg-amber-950/20 dark:border-amber-900/30 dark:text-amber-300 px-4 py-2 text-xs flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved text-amber-500"></i>
+                <span>¡Modo de Respuesta Local Activo! Te responderé de inmediato con mis módulos integrados de respaldo.</span>
+            </div>
+        </div>
+
+        <!-- ÁREA DE CONVERSACIÓN -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 lg:p-8 space-y-6 chat-scroll bg-gradient-to-b from-white to-transparent dark:from-slate-900/30">
+            
+            <!-- Mensaje de bienvenida inicial -->
+            <div class="flex items-start gap-3 lg:gap-4 max-w-3xl mr-auto group animate-fade-in">
+                <div class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-brand-500 flex items-center justify-center text-white text-lg shrink-0 shadow-sm">
+                    🤖
+                </div>
+                <div class="space-y-1 flex-1">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-sm text-slate-800 dark:text-white">Yoyin</span>
+                        <span class="text-[10px] text-slate-400 dark:text-slate-500" id="welcome-time">Ahora</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl rounded-tl-none p-4 shadow-sm text-slate-700 dark:text-slate-300">
+                        <p class="mb-2">¡Epa! ¡Aquí estoy reportándome al 100% y súper pilas! ⚡</p>
+                        <p class="mb-2">He actualizado mis sistemas para garantizar que **cada pregunta que envíes reciba una respuesta rápida e inteligente**. No me volveré a quedar callado bajo ninguna circunstancia.</p>
+                        <p>¿De qué te gustaría hablar hoy? ¡Pregúntame lo que quieras, estoy listo!</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ENTRADA DE TEXTO -->
+        <div class="p-4 lg:p-8 shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 backdrop-blur-md">
+            <div class="max-w-3xl mx-auto relative">
+                <form id="chat-form" onsubmit="handleSend(event)" class="relative flex items-end gap-2 bg-slate-100 dark:bg-slate-800 rounded-2xl p-2 pl-4 border border-slate-200 dark:border-slate-700 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 transition-all shadow-inner">
+                    <textarea 
+                        id="user-input" 
+                        rows="1" 
+                        oninput="adjustTextareaHeight()"
+                        placeholder="Escribe tu pregunta aquí..." 
+                        class="flex-1 bg-transparent border-0 outline-none resize-none max-h-40 py-2.5 text-sm md:text-base text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
+                        onkeydown="submitOnEnter(event)"
+                    ></textarea>
+                    
+                    <button 
+                        type="submit" 
+                        id="send-btn" 
+                        class="w-11 h-11 rounded-xl bg-brand-500 hover:bg-brand-600 text-white flex items-center justify-center transition-all shadow-md shadow-brand-500/20 hover:scale-105 shrink-0 focus:outline-none"
+                    >
+                        <i class="fa-solid fa-paper-plane text-sm"></i>
+                    </button>
+                </form>
+                <div class="text-[10px] text-center text-slate-400 dark:text-slate-500 mt-2 flex justify-between px-2">
+                    <span>💡 Shift + Enter para salto de línea</span>
+                    <span>100% Seguro y Amigable para Jóvenes</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- CODIGO LÓGICO DE RESPUESTA SÚPER PILAS -->
+    <script>
+        // CONFIGURACIONES BÁSICAS
+        const apiKey = ""; // Inyección de API automática en producción
+        let soundEnabled = true;
+        let activePersona = 'playful';
+        let lastResponseText = "";
+        let chatHistory = [];
+
+        // Prompts enfocados en ser instructivos, sanos, alegres y aptos para todo público
+        const systemPrompts = {
+            playful: `Eres Yoyin, un chatbot súper dinámico, alegre, carismático y amigable. Responde siempre en español de forma entusiasta, usando emojis divertidos. Ofreces respuestas 100% seguras, sanas, motivadoras y aptas para menores de edad. Nunca uses lenguaje vulgar ni toques temas sensibles/dañinos. Si te piden bromas, haz chistes sanos y divertidos.`,
+            helpful: `Eres Yoyin en modo Asistente de Tareas. Das explicaciones estructuradas, lógicas, educativas y fáciles de entender en español. Ideal para aprender matemáticas, ciencias, programación o historia de manera interactiva y segura para menores de edad.`,
+            gamer: `Eres Yoyin en modo Gamer. Te encanta charlar sobre videojuegos populares y sanos (como Minecraft, Roblox, juegos retro, plataformas), dar ideas creativas de diseño de niveles y debatir sanamente sobre consolas o trucos en español.`
+        };
+
+        // BASE DE DATOS LOCAL DE RESPALDO (Garantiza respuestas inmediatas si la red falla)
+        const localAnswers = [
+            { keywords: ['hola', 'buen', 'aloha', 'hey'], response: "¡Hola! ¿Cómo estás hoy? Estoy listo y súper pilas para responder lo que necesites de forma divertida y segura. 😊" },
+            { keywords: ['chiste', 'broma', 'gracioso'], response: "¡Ahí te va uno buenísimo! 🤖\n\n— Papá, papá, ¿qué se siente tener un hijo tan inteligente y guapo?\n— No lo sé, hijo, pregúntale a tu abuelo. ¡Jajaja! 😂 ¿Quieres que te cuente otro?" },
+            { keywords: ['videojuego', 'game', 'juego', 'roblox', 'minecraft'], response: "¡Me encantan los videojuegos! 🎮 Minecraft es genial para la creatividad y Roblox es un universo entero de diversión. ¿Cuál es tu juego favorito actualmente? ¡Te puedo dar ideas para crear uno propio!" },
+            { keywords: ['tarea', 'ayuda', 'estudiar', 'aprender'], response: "¡Claro que sí! Cuéntame cuál es la materia o el ejercicio que tienes que resolver. Soy experto en explicar matemáticas, ciencias e historia de forma súper sencilla. 🧠✨" },
+            { keywords: ['quien eres', 'nombre', 'yoyin'], response: "¡Soy Yoyin! Tu chatbot de confianza, programado para ser súper inteligente, rápido y siempre responder de manera segura y divertida. ¡Ponte a prueba conmigo! 🚀" },
+            { keywords: ['gracias', 'gracia', 'buena'], response: "¡De nada! Para eso estoy aquí. ¡Recuerda que siempre puedes contar conmigo para lo que necesites aprender o crear! 🌟" },
+            { keywords: ['programar', 'codigo', 'html', 'css', 'javascript'], response: "¡Excelente elección! Programar es como tener superpoderes de creador. Puedes empezar diseñando páginas sencillas con HTML y darles vida con JavaScript. ¿Quieres que te muestre un ejemplo de código divertido? 💻" }
+        ];
+
+        // INICIALIZACIÓN
+        window.onload = function() {
+            const now = new Date();
+            document.getElementById('welcome-time').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            
+            // Cargar Modo de tema
+            if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                updateThemeButton(true);
+            } else {
+                document.documentElement.classList.remove('dark');
+                updateThemeButton(false);
+            }
+        }
+
+        // CONTROL SIDEBAR Y TEMA
+        function toggleSidebar() {
+            playSound('click');
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+        }
+
+        function toggleDarkMode() {
+            playSound('click');
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateThemeButton(isDark);
+        }
+
+        function updateThemeButton(isDark) {
+            const icon = document.getElementById('theme-icon');
+            icon.className = isDark ? 'fa-solid fa-moon text-xs text-brand-400' : 'fa-solid fa-sun text-xs text-amber-500';
+        }
+
+        // EFECTOS DE SONIDO (Web Audio API)
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-btn');
+            const icon = document.getElementById('sound-icon');
+            if (soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high';
+                btn.className = "p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-brand-600 dark:text-slate-400 transition-all";
+                playSound('click');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-rose-500';
+                btn.className = "p-2 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-500 transition-all";
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'send') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + 0.12);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.12);
+                } else if (type === 'receive') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(800, ctx.currentTime);
+                    osc.frequency.setValueAtTime(1200, ctx.currentTime + 0.06);
+                    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.18);
+                } else if (type === 'click') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(500, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.04);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.04);
+                }
+            } catch(e) {}
+        }
+
+        // ENTRADA DE TEXTO
+        function adjustTextareaHeight() {
+            const textarea = document.getElementById('user-input');
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        function submitOnEnter(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                document.getElementById('chat-form').dispatchEvent(new Event('submit'));
+            }
+        }
+
+        function useSuggestion(text) {
+            const textarea = document.getElementById('user-input');
+            textarea.value = text;
+            adjustTextareaHeight();
+            document.getElementById('chat-form').dispatchEvent(new Event('submit'));
+        }
+
+        // CAMBIO DE HUMOR
+        function setPersona(persona) {
+            playSound('click');
+            activePersona = persona;
+            
+            const buttons = document.querySelectorAll('#persona-selector button');
+            buttons.forEach(btn => {
+                btn.className = "w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium transition-all";
+            });
+
+            const activeBtn = document.getElementById(`btn-persona-${persona}`);
+            activeBtn.className = "w-full flex items-center gap-3 p-3 rounded-xl border-2 border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 font-medium transition-all";
+
+            const badge = document.getElementById('current-badge');
+            const labels = { playful: 'Ocurrente', helpful: 'Tareas', gamer: 'Gamer' };
+            badge.innerText = labels[persona];
+
+            if (window.innerWidth < 1024) toggleSidebar();
+        }
+
+        // ENVÍO Y CONTROL PRINCIPAL DE RESPUESTA
+        async function handleSend(event) {
+            event.preventDefault();
+            const inputField = document.getElementById('user-input');
+            const userText = inputField.value.trim();
+            if (!userText) return;
+
+            playSound('send');
+            hideFallbackBanner();
+
+            // 1. Mostrar mensaje del usuario
+            appendMessage('user', userText);
+            inputField.value = "";
+            inputField.style.height = 'auto';
+
+            // 2. Cargador animado
+            const loadingId = appendLoadingIndicator();
+
+            // 3. Registrar historial
+            chatHistory.push({ role: "user", parts: [{ text: userText }] });
+
+            // 4. Intentar API de Gemini
+            try {
+                const replyText = await fetchGeminiResponse(userText);
+                removeLoadingIndicator(loadingId);
+                appendMessage('model', replyText);
+                playSound('receive');
+                lastResponseText = replyText;
+                chatHistory.push({ role: "model", parts: [{ text: replyText }] });
+            } catch (error) {
+                console.warn("API de Gemini no disponible, activando motor local de respaldo...", error);
+                
+                // MÓDULO DE RESPALDO: Genera respuesta inteligente local
+                setTimeout(() => {
+                    removeLoadingIndicator(loadingId);
+                    const fallbackReply = generateLocalResponse(userText);
+                    appendMessage('model', fallbackReply);
+                    playSound('receive');
+                    showFallbackBanner();
+                    lastResponseText = fallbackReply;
+                }, 800);
+            }
+        }
+
+        // COMUNICACIÓN CON GEMINI (Con Retroceso Exponencial de 5 intentos)
+        async function fetchGeminiResponse(query) {
+            const url = `https://genergenerativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const targetUrl = url.replace('genergenerative', 'generative'); // Corrección de url
+            const systemInstruction = systemPrompts[activePersona] || systemPrompts.playful;
+
+            const payload = {
+                contents: chatHistory,
+                systemInstruction: { parts: [{ text: systemInstruction }] }
+            };
+
+            let attempts = 0;
+            const maxAttempts = 5;
+
+            while (attempts < maxAttempts) {
+                try {
+                    const res = await fetch(targetUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!res.ok) throw new Error("Error en respuesta");
+
+                    const data = await res.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) return text;
+                    throw new Error("Formato inválido");
+                } catch (e) {
+                    attempts++;
+                    if (attempts >= maxAttempts) throw e;
+                    const delay = Math.pow(2, attempts - 1) * 1000;
+                    await new Promise(r => setTimeout(r, delay));
+                }
+            }
+        }
+
+        // MOTOR LOCAL DE RESPUESTA DE RESPALDO
+        function generateLocalResponse(text) {
+            const normalizedText = text.toLowerCase();
+            
+            // Buscar coincidencia exacta por palabra clave
+            for (const item of localAnswers) {
+                if (item.keywords.some(keyword => normalizedText.includes(keyword))) {
+                    return item.response;
+                }
+            }
+
+            // Respuesta por defecto divertida y proactiva
+            return "¡Interesante pregunta! 🤖 Como estoy en modo local de respaldo, no puedo investigar en internet detalles súper específicos justo ahora, pero dime: ¿te gustaría que te cuente un divertido acertijo, un chiste limpio o que te ayude a armar una idea para un juego en código?";
+        }
+
+        // RENDERIZADO DE ELEMENTOS EN PANTALLA
+        function appendMessage(sender, text) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            const id = 'msg-' + Date.now();
+            div.id = id;
+
+            const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+            if (sender === 'user') {
+                div.className = "flex items-start gap-3 lg:gap-4 max-w-3xl ml-auto flex-row-reverse group animate-fade-in";
+                div.innerHTML = `
+                    <div class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 text-lg shrink-0 border border-slate-300 dark:border-slate-700 shadow-sm">
+                        👤
+                    </div>
+                    <div class="space-y-1 flex-1 text-right">
+                        <div class="flex items-center gap-2 justify-end">
+                            <span class="text-[10px] text-slate-400 dark:text-slate-500">${time}</span>
+                            <span class="font-semibold text-sm text-slate-800 dark:text-white">Tú</span>
+                        </div>
+                        <div class="inline-block bg-brand-500 text-white rounded-2xl rounded-tr-none p-3.5 shadow-sm text-sm text-left max-w-full break-words">
+                            ${escapeHTML(text)}
+                        </div>
+                    </div>
+                `;
+            } else {
+                const parsed = marked.parse(text);
+                div.className = "flex items-start gap-3 lg:gap-4 max-w-3xl mr-auto group animate-fade-in";
+                div.innerHTML = `
+                    <div class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-brand-500 flex items-center justify-center text-white text-lg shrink-0 shadow-sm">
+                        🤖
+                    </div>
+                    <div class="space-y-1 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-sm text-slate-800 dark:text-white">Yoyin</span>
+                            <span class="text-[10px] text-slate-400 dark:text-slate-500">${time}</span>
+                        </div>
+                        <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl rounded-tl-none p-4 shadow-sm text-sm text-slate-700 dark:text-slate-300">
+                            <div class="markdown-content">
+                                ${parsed}
+                            </div>
+                            <div class="flex items-center gap-3 mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 text-xs">
+                                <button onclick="copyText('${id}')" class="hover:text-brand-500 flex items-center gap-1 transition-colors">
+                                    <i class="fa-regular fa-copy"></i> Copiar
+                                </button>
+                                <button onclick="speakSelected('${id}')" class="hover:text-brand-500 flex items-center gap-1 transition-colors">
+                                    <i class="fa-solid fa-volume-high"></i> Escuchar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.appendChild(div);
+            scrollToBottom();
+        }
+
+        function appendLoadingIndicator() {
+            const container = document.getElementById('chat-messages');
+            const id = 'load-' + Date.now();
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = "flex items-start gap-3 lg:gap-4 max-w-3xl mr-auto";
+            div.innerHTML = `
+                <div class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-brand-500 flex items-center justify-center text-white text-lg shrink-0">
+                    🤖
+                </div>
+                <div class="space-y-1 flex-1">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-sm text-slate-800 dark:text-white">Yoyin</span>
+                        <span class="text-[10px] text-slate-400 dark:text-slate-500">pensando velozmente...</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl rounded-tl-none p-4 shadow-sm inline-block">
+                        <div class="flex items-center gap-1.5 py-1 px-2">
+                            <span class="w-2.5 h-2.5 bg-brand-500 rounded-full dot-wave font-bold"></span>
+                            <span class="w-2.5 h-2.5 bg-brand-500 rounded-full dot-wave font-bold"></span>
+                            <span class="w-2.5 h-2.5 bg-brand-500 rounded-full dot-wave font-bold"></span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+            scrollToBottom();
+            return id;
+        }
+
+        function removeLoadingIndicator(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        // ACCIONES DE MENSAJES Y PANTALLA
+        function scrollToBottom() {
+            const chatMessages = document.getElementById('chat-messages');
+            chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'smooth' });
+        }
+
+        function clearChat() {
+            playSound('click');
+            document.getElementById('chat-messages').innerHTML = "";
+            chatHistory = [];
+            lastResponseText = "";
+            appendMessage('model', "¡Pantalla limpia! 🧹 ¿Qué quieres preguntarme ahora, mi estimado amigo?");
+            hideFallbackBanner();
+        }
+
+        function copyText(id) {
+            playSound('click');
+            const el = document.getElementById(id);
+            if (!el) return;
+            const text = el.querySelector('.markdown-content').innerText;
+            
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                const btn = el.querySelector('button[onclick*="copyText"]');
+                const prev = btn.innerHTML;
+                btn.innerHTML = `<i class="fa-solid fa-check text-emerald-500"></i> <span class="text-emerald-500">Copiado</span>`;
+                setTimeout(() => btn.innerHTML = prev, 2000);
+            } catch (err) {}
+            document.body.removeChild(temp);
+        }
+
+        // CONTROL DE VOZ ALTA
+        function speakSelected(id) {
+            playSound('click');
+            const el = document.getElementById(id);
+            if (!el) return;
+            const text = el.querySelector('.markdown-content').innerText;
+            speak(text);
+        }
+
+        function speakLastResponse() {
+            playSound('click');
+            if (!lastResponseText) {
+                speak("¡Escribe una pregunta para que pueda responderte primero!");
+                return;
+            }
+            speak(lastResponseText);
+        }
+
+        function speak(text) {
+            if (window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+                return;
+            }
+            const clean = text.replace(/[*_#`~]/g, '');
+            const utterance = new SpeechSynthesisUtterance(clean);
+            utterance.lang = 'es-ES';
+            const voices = window.speechSynthesis.getVoices();
+            const esVoice = voices.find(v => v.lang.startsWith('es'));
+            if (esVoice) utterance.voice = esVoice;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // BANNERS DE FALLBACK
+        function showFallbackBanner() {
+            document.getElementById('fallback-banner').classList.remove('hidden');
+        }
+
+        function hideFallbackBanner() {
+            document.getElementById('fallback-banner').classList.add('hidden');
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag] || tag));
+        }
+    </script>
+</body>
+</html>
